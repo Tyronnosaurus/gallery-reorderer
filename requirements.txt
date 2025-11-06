@@ -1,0 +1,4 @@
+Pillow
+comtypes
+PySide6
+pywin32
