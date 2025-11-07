@@ -77,10 +77,13 @@ class ImageReorderApp(QWidget):
         layout = QVBoxLayout(self)
 
         self.open_button = QPushButton("Open Folder")
+        self.shuffle_button = QPushButton("Shuffle Items")
         self.apply_button = QPushButton("Apply order (set number prefixes)")
+        self.shuffle_button.setEnabled(False)
         self.apply_button.setEnabled(False)
 
         layout.addWidget(self.open_button)
+        layout.addWidget(self.shuffle_button)
         layout.addWidget(self.apply_button)
 
         # Graphics View and Scene for the thumbnails grid
@@ -94,6 +97,7 @@ class ImageReorderApp(QWidget):
         self.image_dir = None
 
         self.open_button.clicked.connect(self.open_folder)
+        self.shuffle_button.clicked.connect(self.shuffle_items)
         self.apply_button.clicked.connect(self.apply_order)
 
         self._draw_grid()
@@ -141,6 +145,7 @@ class ImageReorderApp(QWidget):
                 y += GRID_SIZE
 
         self.apply_button.setEnabled(True)
+        self.shuffle_button.setEnabled(True)
 
     def get_sorted_items(self):
         """ Returns list of images' paths in the order they have in the grid. Sorts by Y, then X position visually."""
@@ -177,6 +182,14 @@ class ImageReorderApp(QWidget):
             if (i + 1) % COLS == 0:
                 x = PADDING
                 y += GRID_SIZE
+
+
+    def shuffle_items(self):
+        """Randomly shuffle items in the grid."""
+        import random
+        random.shuffle(self.image_items)
+        self._refresh_grid()
+
 
     def apply_order(self):
         """Rename files on disk to reflect current order in grid."""
