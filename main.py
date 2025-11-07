@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QPen
 from PySide6.QtCore import Qt, QPointF
 from windows_thumbs import get_thumbnail_qpixmap
-
+import subprocess
 
 GRID_SIZE = 260
 THUMB_SIZE = 250
@@ -47,6 +47,23 @@ class DraggablePixmapItem(QGraphicsPixmapItem):
         self.setPos(QPointF(snapped_x, snapped_y))
         self.parent_app.reorder_items(self, self.start_pos, QPointF(snapped_x, snapped_y))
 
+    def mouseDoubleClickEvent(self, event):
+        """Open the image in the system’s default viewer on double-click."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.open_in_default_app()
+        super().mouseDoubleClickEvent(event)
+
+    def open_in_default_app(self):
+        """Open image in system default application."""
+        try:
+            if os.name == 'nt':  # Windows
+                os.startfile(self.path)
+            elif sys.platform == 'darwin':  # macOS
+                subprocess.run(['open', self.path])
+            else:  # Linux and others
+                subprocess.run(['xdg-open', self.path])
+        except Exception as e:
+            print(f"Failed to open {self.path}: {e}")
 
 
 class ImageReorderApp(QWidget):
