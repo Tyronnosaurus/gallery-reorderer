@@ -8,6 +8,7 @@ from PySide6.QtGui import QPen
 from PySide6.QtCore import Qt, QPointF
 from windows_thumbs import get_thumbnail_qpixmap
 import subprocess
+import re
 
 GRID_SIZE = 260
 THUMB_SIZE = 250
@@ -200,9 +201,8 @@ class ImageReorderApp(QWidget):
         for index, item in enumerate(sorted_items, start=1):
             old_path = item.path
             folder, old_name = os.path.split(old_path)
-            _, ext = os.path.splitext(old_name)
 
-            new_name = f"{index:03d}_{old_name}"
+            new_name = self.add_index_to_filename(old_name, index)
             new_path = os.path.join(folder, new_name)
 
             # Avoid overwriting by renaming to temp first if needed
@@ -211,6 +211,21 @@ class ImageReorderApp(QWidget):
                 item.path = new_path
 
         QMessageBox.information(self, "Done", "Images renamed successfully!", QMessageBox.StandardButton.Ok)
+
+    def add_index_to_filename(self, old_name, index):
+        """Helper to add/modify index prefix in filename. If existing prefix is 8 digits, does not modify it since it keep it."""
+        match = re.match(r'^(\d+)_', old_name)
+        if match:
+            digits = match.group(1)
+            if len(digits) == 8:
+                # Keep the old prefix and prepend a new one
+                return f"{index:03d}_{old_name}"
+            else:
+                # Replace the existing prefix
+                return re.sub(r'^\d+_', f"{index:03d}_", old_name)
+        else:
+            # No prefix → just add one
+            return f"{index}_{old_name}"
 
 
 if __name__ == "__main__":
