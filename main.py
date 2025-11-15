@@ -80,12 +80,15 @@ class ImageReorderApp(QWidget):
         self.open_button = QPushButton("Open Folder")
         self.shuffle_button = QPushButton("Shuffle Items")
         self.apply_button = QPushButton("Apply order (set number prefixes)")
+        self.zip_button = QPushButton("Create ZIP Archive")
         self.shuffle_button.setEnabled(False)
         self.apply_button.setEnabled(False)
+        self.zip_button.setEnabled(False)
 
         layout.addWidget(self.open_button)
         layout.addWidget(self.shuffle_button)
         layout.addWidget(self.apply_button)
+        layout.addWidget(self.zip_button)
 
         # Graphics View and Scene for the thumbnails grid
         self.view = QGraphicsView()
@@ -100,6 +103,7 @@ class ImageReorderApp(QWidget):
         self.open_button.clicked.connect(self.open_folder)
         self.shuffle_button.clicked.connect(self.shuffle_items)
         self.apply_button.clicked.connect(self.apply_order)
+        self.zip_button.clicked.connect(self.create_zip_archive)
 
         self._draw_grid()
 
@@ -147,6 +151,7 @@ class ImageReorderApp(QWidget):
 
         self.apply_button.setEnabled(True)
         self.shuffle_button.setEnabled(True)
+        self.zip_button.setEnabled(True)
 
     def get_sorted_items(self):
         """ Returns list of images' paths in the order they have in the grid. Sorts by Y, then X position visually."""
@@ -233,6 +238,10 @@ class ImageReorderApp(QWidget):
             # No prefix → just add one
             return prefix + old_name
 
+
+
+    def create_zip_archive(self):
+        pass
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
