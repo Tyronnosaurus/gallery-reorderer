@@ -17,7 +17,7 @@ class DraggablePixmapItem(QGraphicsPixmapItem):
         # Alternatively if not using Windows, load full image (slower):
         #super().__init__(QPixmap(path).scaled(THUMB_SIZE, THUMB_SIZE, Qt.AspectRatioMode.KeepAspectRatio))
 
-        self.path = path
+        self.path = path # Store the path of the image
         self.parent_app = parent_app
         self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable | QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setAcceptDrops(True)

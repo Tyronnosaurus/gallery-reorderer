@@ -36,14 +36,13 @@ class ImageReorderApp(QWidget):
         layout.addWidget(self.apply_button)
         layout.addWidget(self.zip_button)
 
-        # Graphics View and Scene for the thumbnails grid
-        self.view = QGraphicsView()
+        # Graphics Scene and View for the thumbnails grid
+        self.scene = QGraphicsScene() # Canvas where we draw items like lines and pixmaps
+        self.view = QGraphicsView() # Widget where the scene is displayed
         layout.addWidget(self.view)
-
-        self.scene = QGraphicsScene()
         self.view.setScene(self.scene)
 
-        self.image_items = []
+        self.image_items = [] # List of DraggablePixmapItem instances
         self.image_dir = None
 
         self.open_button.clicked.connect(self.open_folder)
@@ -76,18 +75,17 @@ class ImageReorderApp(QWidget):
         self._draw_grid()
         self.image_items.clear()
 
-        # Load images
+        # Prepare list of images
         supported_exts = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
-        images = [os.path.join(folder, f) for f in os.listdir(folder) if f.lower().endswith(supported_exts)]
-
+        image_paths = [os.path.join(folder, f) for f in os.listdir(folder) if f.lower().endswith(supported_exts)]
+        self.image_items: list[DraggablePixmapItem]  = [DraggablePixmapItem(path,self) for path in image_paths]
+        
         # Display in grid
         x, y = PADDING, PADDING # Starting pixel position - top left
 
-        for i, path in enumerate(images):
-            item = DraggablePixmapItem(path,self)
+        for i, item in enumerate(self.image_items):
             self.scene.addItem(item)
             item.setPos(x, y)
-            self.image_items.append(item)
 
             # Update position for next item
             x += GRID_SIZE
@@ -95,9 +93,11 @@ class ImageReorderApp(QWidget):
                 x = PADDING
                 y += GRID_SIZE
 
+        # Enable buttons now that a gallery is loaded
         self.apply_button.setEnabled(True)
         self.shuffle_button.setEnabled(True)
         self.zip_button.setEnabled(True)
+
 
     def get_sorted_items(self):
         """ Returns list of images' paths in the order they have in the grid. Sorts by Y, then X position visually."""
@@ -120,16 +120,17 @@ class ImageReorderApp(QWidget):
         self._refresh_grid()
 
     def _pos_to_index(self, pos: QPointF):
-        """Convert grid coordinate to list index"""
+        """Get the numerical index of the item based on its position in the grid"""
         col = int(round(pos.x() / GRID_SIZE))
         row = int(round(pos.y() / GRID_SIZE))
         return row * COLS + col
     
     def _refresh_grid(self):
         """Reposition all items to correct grid coordinates"""
-        x, y = PADDING, PADDING
+        x, y = PADDING, PADDING # Starting pixel position - top left
+        
         for i, item in enumerate(self.image_items):
-            item.setPos(QPointF(x, y))
+            item.setPos(x, y)
             x += GRID_SIZE
             if (i + 1) % COLS == 0:
                 x = PADDING
