@@ -212,20 +212,26 @@ class ImageReorderApp(QWidget):
 
         QMessageBox.information(self, "Done", "Images renamed successfully!", QMessageBox.StandardButton.Ok)
 
-    def add_index_to_filename(self, old_name, index):
-        """Helper to add/modify index prefix in filename. If existing prefix is 8 digits, does not modify it since it keep it."""
+
+    def add_index_to_filename(self, old_name, index, padding=3):
+        """Helper to add/modify index prefix in filename. If existing prefix is 8 digits, does not modify it since it is the date."""
+        
+        prefix = f"{index:0{padding}d}_"    # e.g. "025_"
+
         match = re.match(r'^(\d+)_', old_name)
         if match:
+            # There's already a numerical prefix "xxxx_"
             digits = match.group(1)
+            
             if len(digits) == 8:
-                # Keep the old prefix and prepend a new one
-                return f"{index:03d}_{old_name}"
+                # Numerical prefix is the date -> Keep the old prefix and prepend a new one
+                return prefix + old_name
             else:
-                # Replace the existing prefix
-                return re.sub(r'^\d+_', f"{index:03d}_", old_name)
+                # Otherwise, replace the existing prefix
+                return re.sub(r'^\d+_', prefix, old_name)
         else:
             # No prefix → just add one
-            return f"{index}_{old_name}"
+            return prefix + old_name
 
 
 if __name__ == "__main__":
