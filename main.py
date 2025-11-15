@@ -109,7 +109,6 @@ class ImageReorderApp(QWidget):
         new_index = self._pos_to_index(new_pos)
 
         if old_index == new_index:
-            self._refresh_grid()
             return
 
         # Reorder list
