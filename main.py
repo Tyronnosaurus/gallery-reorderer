@@ -9,6 +9,11 @@ from PySide6.QtCore import Qt, QPointF
 from windows_thumbs import get_thumbnail_qpixmap
 import subprocess
 import re
+import zipfile
+import io
+from PIL import Image
+
+
 
 GRID_SIZE = 260
 THUMB_SIZE = 250
@@ -16,6 +21,7 @@ COLS = 5
 
 PADDING = (GRID_SIZE - THUMB_SIZE)/2 # Padding inside each grid cell
 
+REMOVE_METADATA = True  # Whether to strip metadata when creating ZIP
 
 class DraggablePixmapItem(QGraphicsPixmapItem):
     """A QGraphicsPixmapItem that can be dragged and dropped within a grid."""
@@ -241,7 +247,83 @@ class ImageReorderApp(QWidget):
 
 
     def create_zip_archive(self):
-        pass
+        """Create a ZIP archive of the reordered images, removing metadata from each image."""
+        if not self.image_dir or not self.image_items:
+            return
+
+        # Suggest a default filename based on the folder name
+        folder_name = os.path.basename(os.path.normpath(self.image_dir))
+        default_filename = os.path.join(self.image_dir, f"{folder_name}.zip")
+
+        # Open save dialog with pre-filled filename
+        zip_path, _ = QFileDialog.getSaveFileName(self, "Save ZIP Archive", default_filename, "ZIP Files (*.zip)")
+
+        if not zip_path:
+            return
+
+        # Ensure the file has a .zip extension
+        if not zip_path.lower().endswith(".zip"):
+            zip_path += ".zip"
+
+        sorted_items = self.get_sorted_items()
+
+        try:
+            with zipfile.ZipFile(zip_path, 'w') as zipf:
+                for item in sorted_items:
+                    arcname = os.path.relpath(item.path, self.image_dir)
+
+                    if not REMOVE_METADATA:
+                        zipf.write(item.path, arcname) # Write image as is inside the zip (same format & metadata). TODO: Convert to jpg
+                        continue
+                    else:
+                        try:
+                            # Open image, strip metadata in memory (not on the original file), write to zip
+                            with Image.open(item.path) as img:
+                                # Convert image mode to RGB (JPEG doesn't support alpha/transparency)
+                                if img.mode in ("RGBA", "LA"):
+                                    background = Image.new("RGB", img.size, (255, 255, 255))
+                                    background.paste(img, mask=img.split()[-1])  # use alpha channel as mask
+                                    img = background
+                                else:
+                                    img = img.convert("RGB")
+
+                                # Strip metadata by recreating and saving as JPEG
+                                data = io.BytesIO()
+                                img.save(data, format="JPEG", quality=95, optimize=True)
+                                data.seek(0) # Rewind to start for next image
+
+                                # Replace extension in archive name to .jpg
+                                arcname = os.path.relpath(item.path, self.image_dir)
+                                arcname = os.path.splitext(arcname)[0] + ".jpg"
+
+                                zipf.writestr(arcname, data.getvalue())
+                                img.close()
+
+                        except Exception as img_err:
+                            zipf.close()  # Close the zip before deleting
+                            if os.path.exists(zip_path):
+                                os.remove(zip_path)
+                            QMessageBox.critical(
+                                self,
+                                "Error",
+                                f"Failed to process '{os.path.basename(item.path)}':\n{img_err}\n\nThe unfinished ZIP archive has been deleted.",
+                                QMessageBox.StandardButton.Ok
+                            )
+                            return  # Abort the entire operation
+
+            QMessageBox.information(self, "Done", f"ZIP archive created at:\n{zip_path}", QMessageBox.StandardButton.Ok)
+        except Exception as e:
+            if os.path.exists(zip_path):
+                os.remove(zip_path)
+            QMessageBox.critical(
+                self,
+                "Error",
+                f"Failed to create ZIP archive:\n{e}\n\nThe unfinished ZIP file has been deleted.",
+                QMessageBox.StandardButton.Ok
+            )
+
+
+
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
