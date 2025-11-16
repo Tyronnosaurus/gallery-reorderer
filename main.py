@@ -4,13 +4,10 @@ import re
 import zipfile
 import io
 from PIL import Image
-from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout, QPushButton, QFileDialog, QGraphicsView, QGraphicsScene, QMessageBox
-from PySide6.QtGui import QPen
-from PySide6.QtCore import Qt, QPointF
+from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout, QPushButton, QFileDialog, QMessageBox
 from DraggablePixmapItem import DraggablePixmapItem
 from constants import *
-
-
+from ThumbnailGridView import ThumbnailGridView
 
 
 class ImageReorderApp(QWidget):
@@ -36,33 +33,16 @@ class ImageReorderApp(QWidget):
         layout.addWidget(self.apply_button)
         layout.addWidget(self.zip_button)
 
-        # Graphics Scene and View for the thumbnails grid
-        self.scene = QGraphicsScene() # Canvas where we draw items like lines and pixmaps
-        self.view = QGraphicsView() # Widget where the scene is displayed
-        layout.addWidget(self.view)
-        self.view.setScene(self.scene)
+        # Add the thumbnail grid to layout
+        self.thumb_grid = ThumbnailGridView()
+        layout.addWidget(self.thumb_grid)
 
-        self.image_items = [] # List of DraggablePixmapItem instances
         self.image_dir = None
 
         self.open_button.clicked.connect(self.open_folder)
-        self.shuffle_button.clicked.connect(self.shuffle_items)
+        self.shuffle_button.clicked.connect(self.thumb_grid.shuffle_items)
         self.apply_button.clicked.connect(self.apply_order)
         self.zip_button.clicked.connect(self.create_zip_archive)
-
-        self._draw_grid()
-
-
-    def _draw_grid(self):
-        """Draw light grid lines for snapping visualization"""
-        pen = QPen(Qt.GlobalColor.lightGray)
-        pen.setWidth(1)
-        width = 2000
-        height = 2000
-        for x in range(0, width, GRID_SIZE):
-            self.scene.addLine(x, 0, x, height, pen)
-        for y in range(0, height, GRID_SIZE):
-            self.scene.addLine(0, y, width, y, pen)    
 
 
     def open_folder(self):
@@ -72,26 +52,16 @@ class ImageReorderApp(QWidget):
             return
 
         self.image_dir = folder
-        self._draw_grid()
-        self.image_items.clear()
+        self.thumb_grid._draw_gridlines()
+        self.thumb_grid.clear_items()
 
         # Prepare list of images
         supported_exts = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
         image_paths = [os.path.join(folder, f) for f in os.listdir(folder) if f.lower().endswith(supported_exts)]
-        self.image_items: list[DraggablePixmapItem]  = [DraggablePixmapItem(path,self) for path in image_paths]
+        self.thumb_grid.image_items = [DraggablePixmapItem(path,self.thumb_grid) for path in image_paths]
         
         # Display in grid
-        x, y = PADDING, PADDING # Starting pixel position - top left
-
-        for i, item in enumerate(self.image_items):
-            self.scene.addItem(item)
-            item.setPos(x, y)
-
-            # Update position for next item
-            x += GRID_SIZE
-            if (i + 1) % COLS == 0: # Jump to next row if needed
-                x = PADDING
-                y += GRID_SIZE
+        self.thumb_grid.draw_grid()
 
         # Enable buttons now that a gallery is loaded
         self.apply_button.setEnabled(True)
@@ -99,56 +69,12 @@ class ImageReorderApp(QWidget):
         self.zip_button.setEnabled(True)
 
 
-    def get_sorted_items(self):
-        """ Returns list of images' paths in the order they have in the grid. Sorts by Y, then X position visually."""
-        return sorted(self.image_items, key=lambda i: (i.pos().y(), i.pos().x()))
-
-    def reorder_items(self, moved_item, old_pos, new_pos):
-        """Shift items when one is moved to a new position."""
-        old_index = self._pos_to_index(old_pos)
-        new_index = self._pos_to_index(new_pos)
-
-        if old_index == new_index:
-            return
-
-        # Reorder list
-        self.image_items.pop(old_index)
-        self.image_items.insert(new_index, moved_item)
-
-        # Refresh grid layout
-        self._refresh_grid()
-
-    def _pos_to_index(self, pos: QPointF):
-        """Get the numerical index of the item based on its position in the grid"""
-        col = int(round(pos.x() / GRID_SIZE))
-        row = int(round(pos.y() / GRID_SIZE))
-        return row * COLS + col
-    
-    def _refresh_grid(self):
-        """Reposition all items to correct grid coordinates"""
-        x, y = PADDING, PADDING # Starting pixel position - top left
-        
-        for i, item in enumerate(self.image_items):
-            item.setPos(x, y)
-            x += GRID_SIZE
-            if (i + 1) % COLS == 0:
-                x = PADDING
-                y += GRID_SIZE
-
-
-    def shuffle_items(self):
-        """Randomly shuffle items in the grid."""
-        import random
-        random.shuffle(self.image_items)
-        self._refresh_grid()
-
-
     def apply_order(self):
         """Rename files on disk to reflect current order in grid."""
-        if not self.image_dir or not self.image_items:
+        if not self.image_dir or not self.thumb_grid.image_items:
             return
 
-        sorted_items = self.get_sorted_items()
+        sorted_items = self.thumb_grid.get_sorted_items()
         for index, item in enumerate(sorted_items, start=1):
             old_path = item.path
             folder, old_name = os.path.split(old_path)
@@ -167,7 +93,7 @@ class ImageReorderApp(QWidget):
     def add_index_to_filename(self, old_name, index, padding=3):
         """Helper to add/modify index prefix in filename. If existing prefix is 8 digits, does not modify it since it is the date."""
         
-        prefix = f"{index:0{padding}d}_"    # e.g. "025_"
+        prefix = f"{index:0{padding}d}_"   # e.g. "025_"
 
         match = re.match(r'^(\d+)_', old_name)
         if match:
@@ -188,7 +114,7 @@ class ImageReorderApp(QWidget):
 
     def create_zip_archive(self):
         """Create a ZIP archive of the reordered images, removing metadata from each image."""
-        if not self.image_dir or not self.image_items:
+        if not self.image_dir or not self.thumb_grid.image_items:
             return
 
         # Suggest a default filename based on the folder name
@@ -205,7 +131,7 @@ class ImageReorderApp(QWidget):
         if not zip_path.lower().endswith(".zip"):
             zip_path += ".zip"
 
-        sorted_items = self.get_sorted_items()
+        sorted_items = self.thumb_grid.get_sorted_items()
 
         try:
             with zipfile.ZipFile(zip_path, 'w') as zipf:
