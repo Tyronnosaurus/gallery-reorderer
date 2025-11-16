@@ -32,8 +32,8 @@ class DraggablePixmapItem(QGraphicsPixmapItem):
         """On release, snap to new grid position and trigger reordering of images that need it."""
         super().mouseReleaseEvent(event)
         new_pos = self.pos()
-        snapped_x = round(new_pos.x() / GRID_SIZE) * GRID_SIZE
-        snapped_y = round(new_pos.y() / GRID_SIZE) * GRID_SIZE
+        snapped_x = round(new_pos.x() / GRID_SIZE) * GRID_SIZE + PADDING
+        snapped_y = round(new_pos.y() / GRID_SIZE) * GRID_SIZE + PADDING
         self.setPos(QPointF(snapped_x, snapped_y))
         self.parent_app.reorder_items(self, self.start_pos, QPointF(snapped_x, snapped_y))
 
