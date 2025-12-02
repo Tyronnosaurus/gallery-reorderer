@@ -2,3 +2,4 @@ Pillow
 comtypes
 PySide6
 pywin32
+send2trash
