@@ -25,12 +25,13 @@ class ThumbnailGridView(QGraphicsView):
     def _draw_gridlines(self):
         """Draw light grid lines for snapping visualization"""
         pen = QPen(Qt.GlobalColor.lightGray)
-        pen.setWidth(1)
-        width = 2000
-        height = 2000
-        for x in range(0, width, GRID_SIZE):
+        pen.setWidth(LINE_WIDTH)
+        width = GRID_SIZE * COLS
+        height = GRID_SIZE * 10  # * ((len(self.image_items) + COLS - 1) // COLS) + 1
+
+        for x in range(0, width+LINE_WIDTH, GRID_SIZE):
             self._scene.addLine(x, 0, x, height, pen)
-        for y in range(0, height, GRID_SIZE):
+        for y in range(0, height+LINE_WIDTH, GRID_SIZE):
             self._scene.addLine(0, y, width, y, pen)  
 
 
