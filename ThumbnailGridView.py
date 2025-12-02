@@ -1,8 +1,10 @@
-from PySide6.QtWidgets import QGraphicsView, QGraphicsScene
+from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QMessageBox
 from PySide6.QtGui import QPen
 from PySide6.QtCore import Qt, QPointF
 from DraggablePixmapItem import DraggablePixmapItem
 from constants import *
+from typing import cast, List
+import send2trash # pip install send2trash
 
 
 class ThumbnailGridView(QGraphicsView):
@@ -95,3 +97,62 @@ class ThumbnailGridView(QGraphicsView):
         for item in self.image_items:
             self._scene.removeItem(item)
         self.image_items.clear()
+
+
+    def keyPressEvent(self, event):
+        """Capture key presses such as Delete."""
+        if event.key() == Qt.Key.Key_Delete:
+            self.delete_item()
+            return
+
+        # Otherwise, pass the event upward
+        super().keyPressEvent(event)
+
+
+    def delete_item(self):
+        """Delete the currently selected item (and the corresponding file) """
+        selected_items = self._scene.selectedItems()
+        if not selected_items:
+            return  # Nothing selected
+
+        # Cast to correct type (not necessary, but helps intellisense give better suggestions)
+        selected_items = cast(List[DraggablePixmapItem], self._scene.selectedItems())
+        
+        ## Delete selected items
+        # Ask for confirmation if deleting multiple files, just in case
+        if (len(selected_items)>1):
+            reply = QMessageBox.question(self, "Confirm Deletion", f"Send {len(selected_items)} images to Trash?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            if reply == QMessageBox.StandardButton.No:
+                return
+            
+        files_to_delete = [x.path.replace('/','\\') for x in selected_items]
+        del_success = self.delete_files(files_to_delete)
+        
+        ## Delete from scene
+        for item in selected_items:
+            self._scene.removeItem(item)
+
+        ## Remove from main list
+        if del_success:
+            # Get indices of each item, based on their positions in the grid
+            indices = [self._pos_to_index(x.pos()) for x in selected_items]
+
+            # Remove images from main list (do it in an aux copy to reduce shifting)
+            filtered = [item for idx, item in enumerate(self.image_items) if idx not in indices]
+            self.image_items = filtered
+
+            # Refresh grid layout
+            self._refresh_grid()
+
+
+
+    def delete_files(self, files):
+        if not files:   # Empty list
+            return
+        try:
+            send2trash.send2trash(files)
+            return True
+        except Exception as e:
+            QMessageBox.warning(self, "Error", f"Failed to send to trash:\n{e}")
+        return False
